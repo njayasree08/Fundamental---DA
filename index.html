@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RadioGraph AI - Disease Detection</title>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; line-height:1.6; color:#333; overflow-x:hidden; }
+        .container { max-width:1200px; margin:0 auto; padding:0 20px; }
+
+        /* ── Header ── */
+        .header { position:fixed; top:0; width:100%; background:rgba(255,255,255,0.95); backdrop-filter:blur(10px); z-index:1000; box-shadow:0 2px 20px rgba(0,0,0,0.1); }
+        .navbar { padding:1rem 0; }
+        .nav-container { max-width:1200px; margin:0 auto; padding:0 20px; display:flex; justify-content:space-between; align-items:center; }
+        .logo { display:flex; align-items:center; font-size:1.5rem; font-weight:bold; color:#2563eb; }
+        .logo::before { margin-right:0.5rem; font-size:2rem; }
+        .nav-menu { display:flex; list-style:none; gap:1.5rem; align-items:center; }
+        .nav-link { text-decoration:none; color:#333; font-weight:500; transition:color 0.3s; cursor:pointer; }
+        .nav-link:hover { color:#2563eb; }
+        .hamburger { display:none; flex-direction:column; cursor:pointer; }
+        .hamburger span { width:25px; height:3px; background:#333; margin:3px 0; transition:0.3s; }
+
+        /* Backend status pill */
+        #backendStatus { display:flex; align-items:center; gap:0.4rem; font-size:0.75rem; font-weight:600; padding:0.3rem 0.8rem; border-radius:20px; background:#f1f5f9; color:#64748b; transition:all 0.4s; }
+        #backendStatus.online  { background:#dcfce7; color:#16a34a; }
+        #backendStatus.offline { background:#fee2e2; color:#dc2626; }
+        #statusDot { width:8px; height:8px; border-radius:50%; background:#94a3b8; flex-shrink:0; transition:background 0.4s; }
+        #backendStatus.online  #statusDot { background:#16a34a; box-shadow:0 0 6px #16a34a; }
+        #backendStatus.offline #statusDot { background:#dc2626; }
+
+        /* ── Hero ── */
+        .hero { min-height:100vh; display:flex; align-items:center; padding:120px 20px 60px; background:linear-gradient(135deg,#667eea 0%,#764ba2 100%); color:white; text-align:center; }
+        .hero-content { width:100%; }
+        .hero-content h1 { font-size:3rem; font-weight:700; margin-bottom:1.5rem; line-height:1.2; }
+        .hero-content p  { font-size:1.2rem; margin-bottom:1.5rem; opacity:0.9; max-width:600px; margin-left:auto; margin-right:auto; }
+        .model-badges { display:flex; justify-content:center; gap:0.6rem; flex-wrap:wrap; margin-bottom:2rem; }
+        .model-badge  { background:rgba(255,255,255,0.15); border:1px solid rgba(255,255,255,0.3); color:white; padding:0.3rem 0.8rem; border-radius:20px; font-size:0.78rem; font-weight:600; }
+        .cta-btn { background:#ff6b6b; color:white; border:none; padding:1rem 2rem; font-size:1.1rem; border-radius:50px; cursor:pointer; transition:all 0.3s; display:inline-flex; align-items:center; gap:0.5rem; font-weight:600; text-decoration:none; }
+        .cta-btn:hover { background:#ff5252; transform:translateY(-2px); box-shadow:0 10px 30px rgba(255,107,107,0.4); }
+
+        /* ── Upload ── */
+        .upload-section { padding:100px 0; background:#f8fafc; }
+        .upload-container { max-width:900px; margin:0 auto; background:white; border-radius:20px; padding:3rem; box-shadow:0 20px 60px rgba(0,0,0,0.1); text-align:center; }
+        .upload-header h2 { font-size:2rem; margin-bottom:0.5rem; color:#1e293b; }
+        .upload-header h2::before { content:"☁️"; margin-right:1rem; }
+        .upload-header p  { color:#64748b; margin-bottom:1.5rem; }
+
+        /* Backend URL bar */
+        .backend-config { background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:0.9rem 1.2rem; margin-bottom:1.5rem; display:flex; align-items:center; gap:0.8rem; flex-wrap:wrap; }
+        .backend-config label { font-size:0.8rem; font-weight:600; color:#475569; white-space:nowrap; }
+        .backend-config input { flex:1; min-width:180px; border:1px solid #cbd5e1; border-radius:6px; padding:0.4rem 0.7rem; font-size:0.85rem; font-family:monospace; color:#334155; }
+        .backend-config input:focus { outline:2px solid #2563eb; border-color:transparent; }
+        .test-btn { background:#2563eb; color:white; border:none; padding:0.45rem 1rem; border-radius:6px; font-size:0.8rem; font-weight:600; cursor:pointer; white-space:nowrap; }
+        .test-btn:hover { background:#1d4ed8; }
+
+        /* Upload area */
+        .upload-area { border:3px dashed #cbd5e1; border-radius:16px; padding:4rem 2rem; cursor:pointer; transition:all 0.3s; background:#f8fafc; }
+        .upload-area:hover    { border-color:#2563eb; background:#eff6ff; }
+        .upload-area.dragover { border-color:#2563eb; background:#dbeafe; transform:scale(1.02); }
+        .upload-icon { font-size:4rem; color:#94a3b8; margin-bottom:1rem; }
+        .upload-area p { font-size:1.1rem; color:#64748b; margin-bottom:2rem; }
+
+        #imagePreview { display:none; margin-top:2rem; }
+        .preview-container { position:relative; display:flex; flex-direction:column; align-items:center; }
+        .preview-image { max-width:100%; max-height:400px; border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,0.2); border:3px solid #2563eb; }
+        .remove-image { position:absolute; top:-10px; right:-10px; background:#ef4444; color:white; border:none; border-radius:50%; width:40px; height:40px; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:1.2rem; }
+        .img-meta { margin-top:0.8rem; font-size:0.8rem; color:#94a3b8; display:flex; gap:0.8rem; justify-content:center; flex-wrap:wrap; }
+        .img-meta span { background:#f1f5f9; padding:0.2rem 0.6rem; border-radius:6px; }
+
+        /* Progress */
+        .progress-container { margin:2rem 0; display:none; }
+        .progress-bar  { width:100%; height:8px; background:#e2e8f0; border-radius:4px; overflow:hidden; }
+        .progress-fill { height:100%; background:linear-gradient(90deg,#2563eb,#3b82f6); width:0%; transition:width 0.3s; border-radius:4px; }
+        #progressText  { margin-top:0.5rem; font-size:0.85rem; color:#64748b; }
+
+        /* Alerts */
+        .alert { border-radius:10px; padding:1rem 1.2rem; margin-top:1.2rem; font-size:0.88rem; line-height:1.6; text-align:left; display:none; }
+        .alert.error   { background:#fef2f2; border:1px solid #fca5a5; color:#991b1b; }
+        .alert.warning { background:#fffbeb; border:1px solid #fcd34d; color:#92400e; }
+        .alert.info    { background:#eff6ff; border:1px solid #93c5fd; color:#1e40af; }
+
+        /* Analyze btn */
+        .analyze-btn { width:100%; background:linear-gradient(135deg,#2563eb,#3b82f6); color:white; border:none; padding:1.2rem; font-size:1.1rem; border-radius:12px; cursor:pointer; font-weight:600; transition:all 0.3s; margin-top:2rem; display:none; align-items:center; justify-content:center; gap:0.6rem; }
+        .analyze-btn:hover:not(:disabled) { transform:translateY(-2px); box-shadow:0 15px 40px rgba(37,99,235,0.4); }
+        .analyze-btn:disabled { opacity:0.6; cursor:not-allowed; }
+
+        /* Class map */
+        .class-map { background:#f1f5f9; border-radius:10px; padding:1rem 1.5rem; margin-top:1.5rem; text-align:left; font-size:0.82rem; }
+        .class-map h4 { color:#334155; margin-bottom:0.6rem; font-size:0.88rem; }
+        .class-map-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:0.3rem 1rem; }
+        .class-map-item { color:#475569; }
+        .class-map-item span { color:#2563eb; font-weight:600; font-family:monospace; }
+
+        /* ── Results ── */
+        .results-section { padding:100px 0; background:white; display:none; }
+        .results-section h2 { text-align:center; font-size:2.5rem; margin-bottom:1rem; color:#1e293b; }
+
+        .model-info-ribbon { background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:0.8rem 1.5rem; margin:0 auto 2rem; max-width:900px; display:flex; flex-wrap:wrap; gap:0.8rem; align-items:center; justify-content:center; font-size:0.8rem; color:#64748b; }
+        .model-info-ribbon strong { color:#334155; }
+
+        .top-prediction-banner { max-width:900px; margin:0 auto 2rem; background:linear-gradient(135deg,#2563eb,#7c3aed); color:white; border-radius:16px; padding:1.5rem 2rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem; box-shadow:0 10px 30px rgba(37,99,235,0.3); }
+        .top-prediction-banner h3 { font-size:1rem; opacity:0.85; margin-bottom:0.2rem; }
+        .top-prediction-banner .top-name  { font-size:1.8rem; font-weight:700; }
+        .top-prediction-banner .top-prob  { font-size:2.5rem; font-weight:700; text-align:right; }
+        .top-prediction-banner .top-label { font-size:0.75rem; opacity:0.7; text-align:right; }
+
+        .no-finding-card { max-width:900px; margin:0 auto 2rem; background:#f0fdf4; border:1px solid #86efac; border-radius:12px; padding:1rem 1.5rem; display:flex; align-items:center; gap:0.8rem; font-size:0.9rem; color:#166534; }
+
+        .results-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:1.5rem; }
+
+        .result-card { background:linear-gradient(135deg,#f8fafc,#e2e8f0); border-radius:16px; padding:2rem; border-left:5px solid #10b981; box-shadow:0 10px 30px rgba(0,0,0,0.08); transition:all 0.3s; animation:slideIn 0.5s ease-out; }
+        .result-card:hover { transform:translateY(-3px); box-shadow:0 20px 40px rgba(0,0,0,0.12); }
+        .result-card.danger  { border-left-color:#ef4444; }
+        .result-card.warning { border-left-color:#f59e0b; }
+
+        @keyframes slideIn { from{opacity:0;transform:translateY(30px)} to{opacity:1;transform:translateY(0)} }
+
+        .result-header { display:flex; align-items:center; gap:1rem; margin-bottom:1.2rem; }
+        .disease-icon  { font-size:2rem; }
+        .disease-name  { font-size:1.3rem; font-weight:700; color:#1e293b; }
+        .confidence    { background:#10b981; color:white; padding:0.3rem 1rem; border-radius:20px; font-size:0.85rem; font-weight:600; }
+        .confidence.warning { background:#f59e0b; }
+        .confidence.danger  { background:#ef4444; }
+
+        .prob-bar-wrap  { margin:0.8rem 0; }
+        .prob-bar-track { height:6px; background:rgba(0,0,0,0.08); border-radius:3px; overflow:hidden; }
+        .prob-bar-fill  { height:100%; border-radius:3px; background:#10b981; transition:width 1s ease; width:0%; }
+        .result-card.danger  .prob-bar-fill { background:#ef4444; }
+        .result-card.warning .prob-bar-fill { background:#f59e0b; }
+
+        .result-details { display:flex; flex-direction:column; gap:0.7rem; }
+        .detail-item    { display:flex; justify-content:space-between; padding:0.7rem; background:white; border-radius:8px; border-left:3px solid #2563eb; font-size:0.88rem; }
+        .rare-class-note { font-size:0.75rem; color:#64748b; margin-top:0.3rem; font-style:italic; }
+
+        .disclaimer { background:#fffbeb; border:1px solid #fcd34d; border-radius:10px; padding:1rem 1.5rem; margin-top:2rem; font-size:0.85rem; color:#92400e; max-width:900px; margin-left:auto; margin-right:auto; line-height:1.6; }
+
+        /* ── About ── */
+        .about-section { padding:100px 0; background:#f8fafc; }
+        .about-content { text-align:center; max-width:800px; margin:0 auto; }
+        .about-content h2 { font-size:2.5rem; margin-bottom:1.5rem; color:#1e293b; }
+        .about-content p  { font-size:1.1rem; color:#64748b; margin-bottom:2rem; line-height:1.8; }
+        .features { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:2rem; margin-top:3rem; }
+        .feature { background:white; padding:2rem; border-radius:16px; box-shadow:0 10px 30px rgba(0,0,0,0.1); }
+        .feature i { font-size:2.5rem; background:linear-gradient(135deg,#2563eb,#3b82f6); -webkit-background-clip:text; -webkit-text-fill-color:transparent; margin-bottom:1rem; display:block; }
+
+        /* ── Architecture section ── */
+        .arch-section { padding:80px 0; background:#1e293b; color:white; }
+        .arch-section h2 { text-align:center; font-size:2rem; margin-bottom:0.5rem; }
+        .arch-section .sub { text-align:center; color:#94a3b8; margin-bottom:3rem; font-size:0.9rem; }
+        .arch-grid { display:flex; align-items:center; flex-wrap:wrap; gap:0.5rem; justify-content:center; }
+        .arch-block { background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:1.4rem 1.2rem; text-align:center; min-width:150px; flex:1; max-width:180px; }
+        .arch-block .arch-icon { font-size:1.8rem; margin-bottom:0.4rem; }
+        .arch-block h4 { font-size:0.88rem; margin-bottom:0.3rem; }
+        .arch-block p  { font-size:0.72rem; color:#94a3b8; line-height:1.4; }
+        .arch-arrow    { color:#3b82f6; font-size:1.4rem; padding:0 0.2rem; }
+
+        /* ── Footer ── */
+        .footer { background:#1e293b; color:white; text-align:center; padding:2rem 0; }
+        .footer p { opacity:0.7; font-size:0.9rem; }
+
+        /* Loading spinner */
+        .loading { display:inline-block; width:18px; height:18px; border:3px solid rgba(255,255,255,0.4); border-top:3px solid white; border-radius:50%; animation:spin 0.8s linear infinite; vertical-align:middle; }
+        @keyframes spin { to{ transform:rotate(360deg); } }
+
+        @media(max-width:768px){
+            .hamburger{ display:flex; }
+            .nav-menu{ position:fixed; left:-100%; top:70px; flex-direction:column; background:white; width:100%; text-align:center; transition:0.3s; box-shadow:0 10px 27px rgba(0,0,0,0.05); padding:2rem 0; }
+            .nav-menu.active{ left:0; }
+            .hero-content h1{ font-size:2rem; }
+            .upload-container{ padding:2rem 1.5rem; }
+            .results-grid{ grid-template-columns:1fr; }
+            .arch-grid{ flex-direction:column; align-items:stretch; }
+            .arch-block{ max-width:100%; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ── Header ─────────────────────────────────────────────────────────────── -->
+<header class="header">
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="logo">RadioGraph-Based disease Identification</div>
+            <ul class="nav-menu">
+                <li><a class="nav-link" onclick="goTo('home')">Home</a></li>
+                <li><a class="nav-link" onclick="goTo('upload')">Upload</a></li>
+                <li><a class="nav-link" onclick="goTo('results')">Results</a></li>
+                <li><a class="nav-link" onclick="goTo('about')">About</a></li>
+                <li>
+                    <div id="backendStatus">
+                        <div id="statusDot"></div>
+                        <span id="statusText">Checking…</span>
+                    </div>
+                </li>
+            </ul>
+            <div class="hamburger" onclick="document.querySelector('.nav-menu').classList.toggle('active')">
+                <span></span><span></span><span></span>
+            </div>
+        </div>
+    </nav>
+</header>
+
+<!-- ── Hero ───────────────────────────────────────────────────────────────── -->
+<section id="home" class="hero">
+    <div class="hero-content">
+        <h1>CLINICAL RADIOGRAPH DIAGNOSTIC</h1>
+        <p>Deep learning CNN trained on 100,000+ NIH chest X-rays. Upload your image — the Python model classifies it into 7 pathology classes.</p>
+        <div class="model-badges">
+            <span class="model-badge">VGG16 Transfer Learning</span>
+            <span class="model-badge">Conv32→Conv128→Conv86 CNN</span>
+            <span class="model-badge">Adagrad Optimizer</span>
+            <span class="model-badge">RandomOverSampler Balanced</span>
+            <span class="model-badge">NIH ChestX-ray14</span>
+        </div>
+        <a href="#upload" class="cta-btn" onclick="goTo('upload')">📁 Upload &amp; Analyze Now</a>
+    </div>
+</section>
+
+<!-- ── Upload ──────────────────────────────────────────────────────────────── -->
+<section id="upload" class="upload-section">
+    <div class="container">
+        <div class="upload-container">
+            <div class="upload-header">
+                <h2>Upload Radiographic Image</h2>
+                <p>Supported: PNG, JPG, JPEG (Max 50MB) · Drag &amp; drop or click to browse</p>
+            </div>
+
+            <!-- Flask URL config -->
+            <div class="backend-config">
+                <label>🔌 Flask Backend URL:</label>
+                <input type="text" id="backendUrl" value="http://localhost:5000">
+                <button class="test-btn" onclick="checkBackend(true)">Test Connection</button>
+            </div>
+
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">🖼️</div>
+                <p>Drag &amp; drop your chest X-ray here<br>or click to browse files</p>
+                <input type="file" id="imageInput" accept="image/*" hidden>
+            </div>
+
+            <div id="imagePreview" class="preview-container">
+                <img id="previewImg" class="preview-image" alt="Preview">
+                <button class="remove-image" onclick="removeImage()" title="Remove">✕</button>
+                <div class="img-meta" id="imgMeta"></div>
+            </div>
+
+            <div class="progress-container" id="progressContainer">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+                <p id="progressText">Preparing…</p>
+            </div>
+
+            <div class="alert" id="alertBox"></div>
+
+            <button class="analyze-btn" id="analyzeBtn" onclick="analyzeImage()">
+                🧠 Run CNN Analysis
+            </button>
+
+            <!-- Class mapping reference (from notebook cell 19) -->
+            <div class="class-map">
+                <h4>Model Output Classes — <code>dict_characters</code> from notebook</h4>
+                <div class="class-map-grid">
+                    <div class="class-map-item"><span>1</span> — Consolidation</div>
+                    <div class="class-map-item"><span>2</span> — Infiltration</div>
+                    <div class="class-map-item"><span>3</span> — Pneumothorax</div>
+                    <div class="class-map-item"><span>4</span> — Effusion</div>
+                    <div class="class-map-item"><span>5</span> — Nodule Mass</div>
+                    <div class="class-map-item"><span>6</span> — Atelectasis</div>
+                    <div class="class-map-item"><span>7</span> — Other Rare Classes</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ── Results ─────────────────────────────────────────────────────────────── -->
+<section id="results" class="results-section">
+    <div class="container">
+        <h2>🎯 CNN Analysis Results</h2>
+
+        <div class="model-info-ribbon" id="modelInfoRibbon"></div>
+
+        <div class="top-prediction-banner" id="topBanner" style="display:none">
+            <div>
+                <h3>Top Prediction</h3>
+                <div class="top-name" id="topName"></div>
+            </div>
+            <div>
+                <div class="top-prob"  id="topProb"></div>
+                <div class="top-label">CONFIDENCE</div>
+            </div>
+        </div>
+
+        <div class="no-finding-card" id="noFindingCard" style="display:none">
+            ✅ <strong>No Finding score: <span id="noFindingProb"></span>%</strong>
+            &nbsp;— Class 0 probability (excluded from training per proc_images).
+        </div>
+
+        <div class="results-grid" id="resultsGrid"></div>
+
+        <div class="disclaimer">
+            ⚠️ <strong>Research Use Only.</strong> This system is based on the NIH ChestX-ray14 dataset and is for educational/research purposes only. It does not replace professional radiological assessment. Always consult a qualified physician for any medical decisions.
+        </div>
+    </div>
+</section>
+
+<!-- ── About ───────────────────────────────────────────────────────────────── -->
+<section id="about" class="about-section">
+    <div class="container">
+        <div class="about-content">
+            <h2>🚀 Multi-Modal Deep Learning Technology</h2>
+            <p>This frontend is directly connected to the Python notebook pipeline. The Flask backend (<code>app.py</code>) mirrors every step: same 128×128 resize, same /255 normalization, same per-sample mean centering, same CNN architecture, and the exact <code>dict_characters</code> class mapping.</p>
+            <div class="features">
+                <div class="feature">
+                    <i>🏗️</i>
+                    <h3>CNN Architecture</h3>
+                    <p>Conv32 → Conv128 → Conv86 blocks with MaxPool, BatchNorm &amp; Dropout, then Dense(512) → Softmax(8)</p>
+                </div>
+                <div class="feature">
+                    <i>⚖️</i>
+                    <h3>Class Balancing</h3>
+                    <p>RandomOverSampler upsampling + sklearn class_weight balancing corrects label imbalance in the NIH dataset</p>
+                </div>
+                <div class="feature">
+                    <i>🔬</i>
+                    <h3>7 Pathologies</h3>
+                    <p>Consolidation, Infiltration, Pneumothorax, Effusion, Nodule Mass, Atelectasis + Rare Classes (Pneumonia, Edema, etc.)</p>
+                </div>
+                <div class="feature">
+                    <i>🔄</i>
+                    <h3>Data Augmentation</h3>
+                    <p>Rotation ±40°, width/height shift ±40%, horizontal flip via Keras ImageDataGenerator during training</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ── Architecture walkthrough ────────────────────────────────────────────── -->
+<section class="arch-section">
+    <div class="container">
+        <h2>Model Pipeline</h2>
+        <p class="sub">Exact flow from <code>predicting-pathologies-in-x-ray-images.ipynb</code> → <code>app.py</code> → <code>index.html</code></p>
+        <div class="arch-grid">
+            <div class="arch-block">
+                <div class="arch-icon">📥</div>
+                <h4>Input</h4>
+                <p>X-ray PNG/JPG, any size</p>
+            </div>
+            <div class="arch-arrow">→</div>
+            <div class="arch-block">
+                <div class="arch-icon">🔧</div>
+                <h4>Preprocess</h4>
+                <p>Resize 128×128 · /255 normalize · samplewise mean center</p>
+            </div>
+            <div class="arch-arrow">→</div>
+            <div class="arch-block">
+                <div class="arch-icon">🔲</div>
+                <h4>Block 1</h4>
+                <p>Conv2D(32)×2 → MaxPool → BN → Drop(0.25)</p>
+            </div>
+            <div class="arch-arrow">→</div>
+            <div class="arch-block">
+                <div class="arch-icon">🔲</div>
+                <h4>Block 2</h4>
+                <p>Conv2D(128)×2 → MaxPool → BN → Drop(0.25)</p>
+            </div>
+            <div class="arch-arrow">→</div>
+            <div class="arch-block">
+                <div class="arch-icon">🔲</div>
+                <h4>Block 3</h4>
+                <p>Conv2D(86)×2 → MaxPool → BN → Drop(0.25)</p>
+            </div>
+            <div class="arch-arrow">→</div>
+            <div class="arch-block">
+                <div class="arch-icon">🎯</div>
+                <h4>Head</h4>
+                <p>Flatten → Dense(512,ReLU) → Drop(0.5) → Dense(8,Softmax)</p>
+            </div>
+            <div class="arch-arrow">→</div>
+            <div class="arch-block">
+                <div class="arch-icon">📊</div>
+                <h4>Output</h4>
+                <p>7 pathology probabilities + confidence scores</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ── Footer ──────────────────────────────────────────────────────────────── -->
+<footer class="footer">
+    <div class="container">
+        <p>© 2024 RadioGraph AI · NIH ChestX-ray14 · VGG16 Transfer Learning · Keras / TensorFlow</p>
+        <p style="margin-top:0.4rem;font-size:0.8rem;opacity:0.5">index.html → Flask app.py → CNN Model → JSON predictions</p>
+    </div>
+</footer>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  Disease metadata — matches dict_characters from notebook
+// ═══════════════════════════════════════════════════════════
+const DISEASE_META = {
+    'Consolidation':      { icon:'🫁', desc:'Airspace filling / lobar/segmental opacity in the lung parenchyma' },
+    'Infiltration':       { icon:'🌫️', desc:'Hazy opacities indicating abnormal substance within lung tissue' },
+    'Pneumothorax':       { icon:'💨', desc:'Air in the pleural space causing lung collapse' },
+    'Effusion':           { icon:'💧', desc:'Fluid accumulation in the pleural space' },
+    'Nodule Mass':        { icon:'🔵', desc:'Focal rounded opacity — nodule (<3cm) or mass (≥3cm)' },
+    'Atelectasis':        { icon:'📉', desc:'Partial or complete collapse of lung tissue' },
+    'Other Rare Classes': { icon:'⚕️', desc:'Edema · Emphysema · Fibrosis · Pneumonia · Pleural Thickening · Cardiomegaly · Hernia' },
+};
+
+// ═══════════════════════════════════════════════════════════
+//  DOM refs
+// ═══════════════════════════════════════════════════════════
+const uploadArea        = document.getElementById('uploadArea');
+const imageInput        = document.getElementById('imageInput');
+const imagePreview      = document.getElementById('imagePreview');
+const previewImg        = document.getElementById('previewImg');
+const analyzeBtn        = document.getElementById('analyzeBtn');
+const progressContainer = document.getElementById('progressContainer');
+const progressFill      = document.getElementById('progressFill');
+const progressText      = document.getElementById('progressText');
+const resultsSection    = document.getElementById('results');
+const resultsGrid       = document.getElementById('resultsGrid');
+const alertBox          = document.getElementById('alertBox');
+
+let currentFile = null;
+
+const getUrl = () => document.getElementById('backendUrl').value.replace(/\/$/, '');
+
+// ═══════════════════════════════════════════════════════════
+//  Backend health check
+// ═══════════════════════════════════════════════════════════
+async function checkBackend(showFeedback) {
+    const statusEl   = document.getElementById('backendStatus');
+    const statusText = document.getElementById('statusText');
+    statusText.textContent = 'Checking…';
+    statusEl.className = '';
+    try {
+        const res  = await fetch(getUrl() + '/health', { signal: AbortSignal.timeout(4000) });
+        const data = await res.json();
+        statusEl.className = 'online';
+        if (data.model_has_weights) {
+            statusText.textContent = 'Backend + Model ready ✓';
+        } else if (data.model_loaded) {
+            statusText.textContent = 'Backend online (untrained weights)';
+            if (showFeedback) showAlert('warning',
+                '<strong>Backend is online but model weights are not trained.</strong><br>' +
+                'Run the notebook to completion, then call <code>model.save("rgi_model.h5")</code> ' +
+                'and place the file next to <code>app.py</code>.');
+        } else {
+            statusText.textContent = 'Backend online (no model)';
+            if (showFeedback) showAlert('warning',
+                '<strong>Backend is online but TensorFlow / model not loaded.</strong><br>' +
+                'Install TensorFlow: <code>pip install tensorflow</code> then restart <code>app.py</code>.');
+        }
+    } catch {
+        statusEl.className = 'offline';
+        statusText.textContent = 'Backend offline';
+        if (showFeedback) showAlert('warning',
+            '<strong>Cannot reach the Flask backend.</strong><br>' +
+            'Start it with: <code>python app.py</code><br>' +
+            'Then confirm the URL above matches the port (default: 5000).');
+    }
+}
+
+checkBackend(false);
+setInterval(() => checkBackend(false), 15000);
+
+// ═══════════════════════════════════════════════════════════
+//  Navigation
+// ═══════════════════════════════════════════════════════════
+function goTo(id) {
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior:'smooth' });
+}
+
+// ═══════════════════════════════════════════════════════════
+//  File upload / drag-drop
+// ═══════════════════════════════════════════════════════════
+uploadArea.addEventListener('click', () => imageInput.click());
+
+['dragenter','dragover','dragleave','drop'].forEach(ev => {
+    uploadArea.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); });
+});
+uploadArea.addEventListener('dragover',  () => uploadArea.classList.add('dragover'));
+uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('dragover'));
+uploadArea.addEventListener('drop', e => {
+    uploadArea.classList.remove('dragover');
+    if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+});
+imageInput.addEventListener('change', e => {
+    if (e.target.files.length) handleFile(e.target.files[0]);
+});
+
+function handleFile(file) {
+    if (!file.type.startsWith('image/')) { showAlert('error', 'Please upload an image file (PNG, JPG, JPEG).'); return; }
+    if (file.size > 50 * 1024 * 1024)   { showAlert('error', 'File exceeds 50 MB limit.'); return; }
+    hideAlert();
+    currentFile = file;
+
+    const reader = new FileReader();
+    reader.onload = e => {
+        previewImg.src = e.target.result;
+        uploadArea.style.display  = 'none';
+        imagePreview.style.display = 'flex';
+        document.getElementById('imgMeta').innerHTML =
+            `<span>📄 ${file.name}</span><span>📦 ${(file.size/1024).toFixed(1)} KB</span><span>🎨 ${file.type}</span>`;
+        analyzeBtn.style.display = 'flex';
+        resultsSection.style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+}
+
+function removeImage() {
+    imageInput.value = '';
+    currentFile = null;
+    imagePreview.style.display = 'none';
+    uploadArea.style.display   = 'block';
+    analyzeBtn.style.display   = 'none';
+    progressContainer.style.display = 'none';
+    resultsSection.style.display = 'none';
+    hideAlert();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Alert helpers
+// ═══════════════════════════════════════════════════════════
+function showAlert(type, html) { alertBox.className='alert '+type; alertBox.innerHTML=html; alertBox.style.display='block'; }
+function hideAlert()           { alertBox.style.display='none'; }
+
+// ═══════════════════════════════════════════════════════════
+//  Progress helper
+// ═══════════════════════════════════════════════════════════
+function setProgress(pct, text) {
+    progressContainer.style.display = 'block';
+    progressFill.style.width = pct + '%';
+    progressText.textContent = text;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Core: POST image to Flask /predict endpoint
+// ═══════════════════════════════════════════════════════════
+async function analyzeImage() {
+    if (!currentFile) return;
+    hideAlert();
+    analyzeBtn.disabled = true;
+    analyzeBtn.innerHTML = '<span class="loading"></span>&nbsp;Analyzing…';
+
+    setProgress(15, 'Sending image to Flask /predict …');
+
+    const formData = new FormData();
+    formData.append('image', currentFile);   // matches request.files['image'] in app.py
+
+    try {
+        setProgress(40, 'Flask backend: preprocessing (128×128, /255, mean-center) …');
+
+        const response = await fetch(getUrl() + '/predict', {
+            method: 'POST',
+            body: formData,
+            signal: AbortSignal.timeout(30000)
+        });
+
+        setProgress(75, 'Running CNN inference …');
+
+        const json = await response.json();
+
+        if (!response.ok || json.error) {
+            const hint = json.hint ? `<br><small><em>${json.hint}</em></small>` : '';
+            throw new Error((json.error || 'Server error') + hint);
+        }
+
+        setProgress(100, 'Done ✓');
+        setTimeout(() => {
+            progressContainer.style.display = 'none';
+            progressFill.style.width = '0%';
+            renderResults(json.result);
+        }, 350);
+
+    } catch (err) {
+        progressContainer.style.display = 'none';
+
+        if (err.name === 'TimeoutError' || err.message.includes('fetch') || err.message.includes('Failed')) {
+            showAlert('warning',
+                '<strong>Cannot reach the Flask backend.</strong><br>' +
+                'Make sure you started it: <code>python app.py</code><br><br>' +
+                'If it\'s running on a different port, update the URL above and click <em>Test Connection</em>.');
+        } else {
+            showAlert('error', '<strong>Analysis failed:</strong> ' + err.message);
+        }
+    } finally {
+        analyzeBtn.disabled = false;
+        analyzeBtn.innerHTML = '🧠 Run CNN Analysis';
+    }
+}
+
+// ═══════════════════════════════════════════════════════════
+//  Render results from Flask response
+// ═══════════════════════════════════════════════════════════
+function renderResults(result) {
+    resultsSection.style.display = 'block';
+
+    // Model info ribbon
+    document.getElementById('modelInfoRibbon').innerHTML = `
+        <span>🏗️ <strong>Model:</strong> ${result.model_architecture}</span>
+        <span>🔧 <strong>Preprocessing:</strong> ${result.preprocessing}</span>
+        <span>📊 <strong>Dataset:</strong> ${result.dataset}</span>
+        <span>🎯 <strong>Classes:</strong> ${result.num_classes}</span>`;
+
+    // Top prediction banner
+    if (result.top_prediction) {
+        document.getElementById('topBanner').style.display = 'flex';
+        document.getElementById('topName').textContent = result.top_prediction;
+        document.getElementById('topProb').textContent  = result.top_probability.toFixed(1) + '%';
+    }
+
+    // No Finding (class 0)
+    if (result.no_finding_probability !== undefined) {
+        document.getElementById('noFindingCard').style.display = 'flex';
+        document.getElementById('noFindingProb').textContent   = result.no_finding_probability.toFixed(1);
+    }
+
+    // Per-pathology cards
+    const findings = (result.findings || []).sort((a,b) => b.probability - a.probability);
+
+    resultsGrid.innerHTML = findings.map((f, i) => {
+        const meta      = DISEASE_META[f.pathology] || { icon:'🔬', desc:'' };
+        const sev       = f.severity;
+        const cardCls   = sev === 'high' ? 'danger' : sev === 'moderate' ? 'warning' : '';
+        const confCls   = cardCls;
+        const delay     = i * 0.07;
+        const rareNote  = f.includes ? `<div class="rare-class-note">Covers: ${f.includes.join(', ')}</div>` : '';
+
+        return `
+        <div class="result-card ${cardCls}" style="animation-delay:${delay}s">
+            <div class="result-header">
+                <span class="disease-icon">${meta.icon}</span>
+                <div style="flex:1">
+                    <div class="disease-name">${f.pathology}</div>
+                    <span class="confidence ${confCls}">${f.probability.toFixed(1)}% Probability</span>
+                </div>
+            </div>
+            <div class="prob-bar-wrap">
+                <div class="prob-bar-track">
+                    <div class="prob-bar-fill" data-pct="${f.probability}" style="width:0%"></div>
+                </div>
+            </div>
+            <div class="result-details">
+                <div class="detail-item">
+                    <span>Notebook class ID:</span>
+                    <strong>${f.class_id}</strong>
+                </div>
+                <div class="detail-item">
+                    <span>Severity:</span>
+                    <strong>${sev.toUpperCase()}</strong>
+                </div>
+                <div class="detail-item" style="flex-direction:column;gap:0.3rem">
+                    <span>Description:</span>
+                    <span style="color:#334155;font-size:0.82rem">${meta.desc}</span>
+                    ${rareNote}
+                </div>
+            </div>
+        </div>`;
+    }).join('');
+
+    // Animate probability bars
+    requestAnimationFrame(() => {
+        document.querySelectorAll('.prob-bar-fill').forEach(bar => {
+            setTimeout(() => { bar.style.width = bar.dataset.pct + '%'; }, 150);
+        });
+    });
+
+    goTo('results');
+}
+</script>
+</body>
+</html>
